@@ -36,9 +36,6 @@ def bpe_tokenizer_trainer(
         - merges list[tuple[bytes, bytes]]
         """
         vocab = {}
-        merges = []
-        frequency_count = {}
-        tuple_frequency_count = {}
         
         # Vocabulary initialization: the first 256 tokens are the bytes, and then we add the special tokens.
         for i in range(256):
@@ -63,6 +60,7 @@ def bpe_tokenizer_trainer(
                 results = pool.starmap(worker_process_chunk, worker_input)
                         
         # Merge the frequency count tables from all worker processes
+        frequency_count = {}
         for table in results:
                 for key, value in table.items():
                         if key not in frequency_count:
@@ -71,24 +69,31 @@ def bpe_tokenizer_trainer(
                                 frequency_count[key] += value
                                 
         # BPE mergeing
-        for key, value in frequency_count.items():
+        idx_to_pretoken = {}
+        idx_to_frequency = {}
+        for (id, (key, value)) in enumerate(frequency_count.items()):
                 tuple_key = tuple(bytes([x]) for x in key)
-                tuple_frequency_count[tuple_key] = value
+                idx_to_pretoken[id] = tuple_key
+                idx_to_frequency[id] = value
+        
+        # Count the frequency of each pair of tokens in the current vocabulary
+        pair_frequency_count = {}
+        pair_to_pretoken_idx = {}
+        for idx, pretoken in idx_to_pretoken.items():
+                for i in range(len(pretoken) - 1):
+                        pair = (pretoken[i], pretoken[i + 1])
+                        if pair not in pair_frequency_count:
+                                pair_frequency_count[pair] = idx_to_frequency[idx]
+                                pair_to_pretoken_idx[pair] = {idx}
+                        else:
+                                pair_frequency_count[pair] += idx_to_frequency[idx]
+                                pair_to_pretoken_idx[pair].add(idx)
+
+        merges = [] 
+        if pair_frequency_count == {}:
+                return vocab, merges
         
         while len(vocab) < vocab_size:
-                # Count the frequency of each pair of tokens in the current vocabulary
-                pair_frequency_count = {}
-                for pretoken, value in tuple_frequency_count.items():
-                        for i in range(len(pretoken) - 1):
-                                pair = (pretoken[i], pretoken[i + 1])
-                                if pair not in pair_frequency_count:
-                                        pair_frequency_count[pair] = value
-                                else:
-                                        pair_frequency_count[pair] += value
-                
-                if pair_frequency_count == {}:
-                        return vocab, merges
-        
                 # Find the winning pair
                 merging_pair = max((value, key) for key, value in pair_frequency_count.items())[1]
                 # Add the winning pair to the merges list
@@ -96,20 +101,39 @@ def bpe_tokenizer_trainer(
                 # Update vocab with the new merged token
                 vocab[len(vocab)] = merging_pair[0] + merging_pair[1]
                 
-                # Update the tuple_frequency_count dictionary
-                tmp_tuple_frequency_count = {}
-                for pretoken, value in tuple_frequency_count.items():
+                pretoken_idx_to_update = pair_to_pretoken_idx[merging_pair].copy()
+                for idx in pretoken_idx_to_update:
+                        pretoken = idx_to_pretoken[idx]
+                        frequency = idx_to_frequency[idx]
                         new_pretoken = []
                         i = 0
                         while i < len(pretoken):
                                 if i < len(pretoken) - 1 and (pretoken[i], pretoken[i + 1]) == merging_pair:
                                         new_pretoken.append(pretoken[i] + pretoken[i + 1])
+                                        
                                         # Skip the next token since it has been merged
                                         i += 1
                                 else:
                                         new_pretoken.append(pretoken[i])
                                 i += 1
-                        tmp_tuple_frequency_count[tuple(new_pretoken)] = value
-                tuple_frequency_count = tmp_tuple_frequency_count
-        
+                                
+                        for i in range(len(pretoken) - 1):
+                                pair = (pretoken[i], pretoken[i + 1])
+                                pair_to_pretoken_idx[pair].discard(idx)
+                                pair_frequency_count[pair] -= frequency
+                                if pair_frequency_count[pair] == 0:
+                                        del pair_frequency_count[pair]
+                                        del pair_to_pretoken_idx[pair]
+                                
+                        for i in range(len(new_pretoken) - 1):
+                                pair = (new_pretoken[i], new_pretoken[i + 1])
+                                if pair not in pair_frequency_count:
+                                        pair_frequency_count[pair] = frequency
+                                        pair_to_pretoken_idx[pair] = {idx}
+                                else:
+                                        pair_frequency_count[pair] += frequency
+                                        pair_to_pretoken_idx[pair].add(idx)
+
+                        idx_to_pretoken[idx] = tuple(new_pretoken)
+                                
         return vocab, merges
