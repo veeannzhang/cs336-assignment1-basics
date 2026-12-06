@@ -2,6 +2,25 @@ from cs336_basics.pretokenization_example import find_chunk_boundaries
 import regex as re
 from multiprocessing import Pool
 from line_profiler import profile
+import heapq
+
+class Pair:
+        def __init__(self, pair, frequency):
+                self.pair = pair
+                self.frequency = frequency
+        
+        def __lt__(self, other): 
+                if self.frequency > other.frequency:
+                        return True
+                elif self.frequency == other.frequency:
+                        if self.pair[0] > other.pair[0]:
+                                return True
+                        elif self.pair[0] == other.pair[0]:
+                                return self.pair[1] > other.pair[1]
+                        else:
+                                return False
+                else:
+                        return False
 
 def worker_process_chunk(input_path, start, end, special_tokens, PAT, escaped_special_tokens):
         worker_frequency_count = {}
@@ -90,18 +109,32 @@ def bpe_tokenizer_trainer(
                                 pair_to_pretoken_idx[pair].add(idx)
 
         merges = [] 
-        if pair_frequency_count == {}:
-                return vocab, merges
+        
+        pairs_heap = [Pair(key, value) for key, value in pair_frequency_count.items()]
+        heapq.heapify(pairs_heap)
         
         while len(vocab) < vocab_size:
+                if not pair_frequency_count:
+                        return vocab, merges
+
                 # Find the winning pair
-                merging_pair = max((value, key) for key, value in pair_frequency_count.items())[1]
+                while pairs_heap:
+                        popped_pair = heapq.heappop(pairs_heap)
+                        if popped_pair.pair in pair_frequency_count and pair_frequency_count[popped_pair.pair] == popped_pair.frequency:
+                                break
+                else:
+                        raise RuntimeError("No valid pairs left to merge.")
+                
+                merging_pair = popped_pair.pair 
+                        
                 # Add the winning pair to the merges list
                 merges.append(merging_pair)
                 # Update vocab with the new merged token
                 vocab[len(vocab)] = merging_pair[0] + merging_pair[1]
                 
                 pretoken_idx_to_update = pair_to_pretoken_idx[merging_pair].copy()
+                modified_pairs = set()
+                
                 for idx in pretoken_idx_to_update:
                         pretoken = idx_to_pretoken[idx]
                         frequency = idx_to_frequency[idx]
@@ -120,6 +153,7 @@ def bpe_tokenizer_trainer(
                         for i in range(len(pretoken) - 1):
                                 pair = (pretoken[i], pretoken[i + 1])
                                 pair_to_pretoken_idx[pair].discard(idx)
+                                modified_pairs.add(pair)
                                 pair_frequency_count[pair] -= frequency
                                 if pair_frequency_count[pair] == 0:
                                         del pair_frequency_count[pair]
@@ -127,13 +161,18 @@ def bpe_tokenizer_trainer(
                                 
                         for i in range(len(new_pretoken) - 1):
                                 pair = (new_pretoken[i], new_pretoken[i + 1])
+                                modified_pairs.add(pair)
                                 if pair not in pair_frequency_count:
                                         pair_frequency_count[pair] = frequency
                                         pair_to_pretoken_idx[pair] = {idx}
                                 else:
                                         pair_frequency_count[pair] += frequency
                                         pair_to_pretoken_idx[pair].add(idx)
-
+                                
                         idx_to_pretoken[idx] = tuple(new_pretoken)
+                        
+                for pair in modified_pairs:
+                        if pair in pair_frequency_count:
+                                heapq.heappush(pairs_heap, Pair(pair, pair_frequency_count[pair]))
                                 
         return vocab, merges
