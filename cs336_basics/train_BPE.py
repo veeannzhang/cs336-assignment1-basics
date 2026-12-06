@@ -1,6 +1,29 @@
 from cs336_basics.pretokenization_example import find_chunk_boundaries
 import regex as re
+from multiprocessing import Pool
+from line_profiler import profile
 
+def worker_process_chunk(input_path, start, end, special_tokens, PAT, escaped_special_tokens):
+        worker_frequency_count = {}
+        with open(input_path, "rb") as file:
+                file.seek(start)
+                chunk = file.read(end - start)
+                if special_tokens == []:
+                        decoded_chunk = [chunk.decode("utf-8")]
+                else:
+                        decoded_chunk = re.split(escaped_special_tokens, chunk.decode("utf-8"))
+                                        
+                for text in decoded_chunk:
+                        tokens = re.finditer(PAT, text)
+                        for token in tokens:
+                                encoded_token = token.group().encode("utf-8")
+                                if encoded_token not in worker_frequency_count:
+                                        worker_frequency_count[encoded_token] = 1
+                                else:
+                                        worker_frequency_count[encoded_token] += 1
+        return worker_frequency_count
+
+@profile                      
 def bpe_tokenizer_trainer(
         input_path: str, # Path to a text file with BPE tokenizer training data
         vocab_size: int, # A positive integer that defines the maximum final vocabulary size (including the initial byte vocabulary, vocabulary items produced from merging, and any special tokens).
@@ -32,23 +55,21 @@ def bpe_tokenizer_trainer(
         
         with open(input_path, "rb") as file:
                 boundaries = find_chunk_boundaries(file, 4, b"<|endoftext|>")
+                worker_input = []
                 for start, end in zip(boundaries[:-1], boundaries[1:]):
-                        file.seek(start)
-                        chunk = file.read(end - start)
-                        if special_tokens == []:
-                                decoded_chunk = [chunk.decode("utf-8")]
-                        else:
-                                decoded_chunk = re.split(escaped_special_tokens, chunk.decode("utf-8"))
+                        worker_input.append((input_path, start, end, special_tokens, PAT, escaped_special_tokens))
                         
-                        for text in decoded_chunk:
-                                tokens = re.finditer(PAT, text)
-                                for token in tokens:
-                                        encoded_token = token.group().encode("utf-8")
-                                        if encoded_token not in frequency_count:
-                                                frequency_count[encoded_token] = 1
-                                        else:
-                                                frequency_count[encoded_token] += 1
-        
+        with Pool(processes=4) as pool:
+                results = pool.starmap(worker_process_chunk, worker_input)
+                        
+        # Merge the frequency count tables from all worker processes
+        for table in results:
+                for key, value in table.items():
+                        if key not in frequency_count:
+                                frequency_count[key] = value
+                        else:
+                                frequency_count[key] += value
+                                
         # BPE mergeing
         for key, value in frequency_count.items():
                 tuple_key = tuple(bytes([x]) for x in key)
