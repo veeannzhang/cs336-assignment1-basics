@@ -1,0 +1,94 @@
+from cs336_basics.pretokenization_example import find_chunk_boundaries
+import regex as re
+
+def bpe_tokenizer_trainer(
+        input_path: str, # Path to a text file with BPE tokenizer training data
+        vocab_size: int, # A positive integer that defines the maximum final vocabulary size (including the initial byte vocabulary, vocabulary items produced from merging, and any special tokens).
+        special_tokens: list[str], # A list of strings to add to the vocabulary. 
+): 
+        """
+        Trains a BPE tokenizer on the given input data.
+        Output: 
+        - vocab: dict[int, bytes]
+        - merges list[tuple[bytes, bytes]]
+        """
+        vocab = {}
+        merges = []
+        frequency_count = {}
+        tuple_frequency_count = {}
+        
+        # Vocabulary initialization: the first 256 tokens are the bytes, and then we add the special tokens.
+        for i in range(256):
+                vocab[i] = bytes([i])
+        
+        for j in range(len(special_tokens)):
+                vocab[256 + j] = special_tokens[j].encode("utf-8")
+
+        # Pre-tokenization
+        PAT = r"""'(?:[sdmt]|ll|ve|re)| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+"""
+        
+        escaped_special_tokens = [re.escape(token) for token in special_tokens]
+        escaped_special_tokens = "|".join(escaped_special_tokens)
+        
+        with open(input_path, "rb") as file:
+                boundaries = find_chunk_boundaries(file, 4, b"<|endoftext|>")
+                for start, end in zip(boundaries[:-1], boundaries[1:]):
+                        file.seek(start)
+                        chunk = file.read(end - start)
+                        if special_tokens == []:
+                                decoded_chunk = [chunk.decode("utf-8")]
+                        else:
+                                decoded_chunk = re.split(escaped_special_tokens, chunk.decode("utf-8"))
+                        
+                        for text in decoded_chunk:
+                                tokens = re.finditer(PAT, text)
+                                for token in tokens:
+                                        encoded_token = token.group().encode("utf-8")
+                                        if encoded_token not in frequency_count:
+                                                frequency_count[encoded_token] = 1
+                                        else:
+                                                frequency_count[encoded_token] += 1
+        
+        # BPE mergeing
+        for key, value in frequency_count.items():
+                tuple_key = tuple(bytes([x]) for x in key)
+                tuple_frequency_count[tuple_key] = value
+        
+        while len(vocab) < vocab_size:
+                # Count the frequency of each pair of tokens in the current vocabulary
+                pair_frequency_count = {}
+                for pretoken, value in tuple_frequency_count.items():
+                        for i in range(len(pretoken) - 1):
+                                pair = (pretoken[i], pretoken[i + 1])
+                                if pair not in pair_frequency_count:
+                                        pair_frequency_count[pair] = value
+                                else:
+                                        pair_frequency_count[pair] += value
+                
+                if pair_frequency_count == {}:
+                        return vocab, merges
+        
+                # Find the winning pair
+                merging_pair = max((value, key) for key, value in pair_frequency_count.items())[1]
+                # Add the winning pair to the merges list
+                merges.append(merging_pair)
+                # Update vocab with the new merged token
+                vocab[len(vocab)] = merging_pair[0] + merging_pair[1]
+                
+                # Update the tuple_frequency_count dictionary
+                tmp_tuple_frequency_count = {}
+                for pretoken, value in tuple_frequency_count.items():
+                        new_pretoken = []
+                        i = 0
+                        while i < len(pretoken):
+                                if i < len(pretoken) - 1 and (pretoken[i], pretoken[i + 1]) == merging_pair:
+                                        new_pretoken.append(pretoken[i] + pretoken[i + 1])
+                                        # Skip the next token since it has been merged
+                                        i += 1
+                                else:
+                                        new_pretoken.append(pretoken[i])
+                                i += 1
+                        tmp_tuple_frequency_count[tuple(new_pretoken)] = value
+                tuple_frequency_count = tmp_tuple_frequency_count
+        
+        return vocab, merges
