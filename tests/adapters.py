@@ -11,6 +11,7 @@ from torch import Tensor
 
 from cs336_basics.train_BPE import bpe_tokenizer_trainer
 from cs336_basics.bpe_tokenizer import Tokenizer
+from cs336_basics.linear import Linear
 
 def run_linear(
     d_in: int,
@@ -30,8 +31,9 @@ def run_linear(
     Returns:
         Float[Tensor, "... d_out"]: The transformed output of your linear module.
     """
-
-    raise NotImplementedError
+    layer = Linear(d_in, d_out)
+    layer.load_state_dict({"weight": weights})
+    return layer.forward(in_features)
 
 
 def run_embedding(
