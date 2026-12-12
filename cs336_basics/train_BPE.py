@@ -70,7 +70,7 @@ def bpe_tokenizer_trainer(
         escaped_special_tokens = "|".join(escaped_special_tokens)
         
         with open(input_path, "rb") as file:
-                boundaries = find_chunk_boundaries(file, 4, b"<|endoftext|>")
+                boundaries = find_chunk_boundaries(file, 128, b"<|endoftext|>")
                 worker_input = []
                 for start, end in zip(boundaries[:-1], boundaries[1:]):
                         worker_input.append((input_path, start, end, special_tokens, PAT, escaped_special_tokens))

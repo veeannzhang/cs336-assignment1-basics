@@ -51,7 +51,7 @@ def find_chunk_boundaries(
 
 ## Usage
 if __name__ == "__main__":
-    with open('../data/test_corpus.txt', "rb") as f:
+    with open('/data/TinyStoriesV2-GPT4-valid.txt', "rb") as f:
         num_processes = 4
         boundaries = find_chunk_boundaries(f, num_processes, b"<|endoftext|>")
 
