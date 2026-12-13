@@ -12,7 +12,8 @@ from torch import Tensor
 from cs336_basics.train_BPE import bpe_tokenizer_trainer
 from cs336_basics.bpe_tokenizer import Tokenizer
 from cs336_basics.linear import Linear
-
+from cs336_basics.embedding import Embedding
+from cs336_basics.rmsnorm import RMSNorm
 def run_linear(
     d_in: int,
     d_out: int,
@@ -54,8 +55,9 @@ def run_embedding(
     Returns:
         Float[Tensor, "... d_model"]: Batch of embeddings returned by your Embedding layer.
     """
-
-    raise NotImplementedError
+    layer = Embedding(vocab_size, d_model)
+    layer.load_state_dict({"weight": weights})
+    return layer.forward(token_ids)
 
 
 def run_swiglu(
@@ -382,9 +384,10 @@ def run_rmsnorm(
         Float[Tensor,"... d_model"]: Tensor of with the same shape as `in_features` with the output of running
         RMSNorm of the `in_features`.
     """
-    raise NotImplementedError
-
-
+    layer = RMSNorm(d_model, eps)
+    layer.load_state_dict({"weight": weights})
+    return layer.forward(in_features)
+    
 def run_silu(in_features: Float[Tensor, " ..."]) -> Float[Tensor, " ..."]:
     """Given a tensor of inputs, return the output of applying SiLU
     to each element.
