@@ -11,10 +11,8 @@ from torch import Tensor
 
 from cs336_basics.train_BPE import bpe_tokenizer_trainer
 from cs336_basics.bpe_tokenizer import Tokenizer
-from cs336_basics.linear import Linear
-from cs336_basics.embedding import Embedding
-from cs336_basics.rmsnorm import RMSNorm
-from cs336_basics.swiglu import SwiGLU
+from cs336_basics.layers import Linear, Embedding, RMSNorm, SwiGLU
+from cs336_basics.rope import RoPE
 
 def run_linear(
     d_in: int,
@@ -215,7 +213,8 @@ def run_rope(
     Returns:
         Float[Tensor, " ... sequence_length d_k"]: Tensor with RoPEd input.
     """
-    raise NotImplementedError
+    layer = RoPE(theta, d_k, max_seq_len)
+    return layer.forward(in_query_or_key, token_positions)
 
 
 def run_transformer_block(
