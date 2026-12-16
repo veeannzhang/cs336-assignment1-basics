@@ -13,6 +13,7 @@ from cs336_basics.train_BPE import bpe_tokenizer_trainer
 from cs336_basics.bpe_tokenizer import Tokenizer
 from cs336_basics.layers import Linear, Embedding, RMSNorm, SwiGLU
 from cs336_basics.rope import RoPE
+from cs336_basics.attention import softmax, scaled_dot_product_attention, MultiHeadSelfAttention
 
 def run_linear(
     d_in: int,
@@ -117,7 +118,7 @@ def run_scaled_dot_product_attention(
     Returns:
         Float[Tensor, " ... queries d_v"]: Output of SDPA
     """
-    raise NotImplementedError
+    return scaled_dot_product_attention(Q, K, V, mask)
 
 
 def run_multihead_self_attention(
@@ -140,7 +141,6 @@ def run_multihead_self_attention(
     Args:
         d_model (int): Dimensionality of the feedforward input and output.
         num_heads (int): Number of heads to use in multi-headed attention.
-        max_seq_len (int): Maximum sequence length to pre-cache if your implementation does that.
         q_proj_weight (Float[Tensor, "d_model d_model"]): Weights for the Q projection
         k_proj_weight (Float[Tensor, "d_model d_model"]): Weights for the K projection
         v_proj_weight (Float[Tensor, "d_model d_model"]): Weights for the V projection
@@ -151,7 +151,14 @@ def run_multihead_self_attention(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    layer = MultiHeadSelfAttention(d_model, num_heads)
+    layer.load_state_dict({
+            "w_q.weight": q_proj_weight,
+            "w_k.weight": k_proj_weight,
+            "w_v.weight": v_proj_weight,
+            "w_o.weight": o_proj_weight
+        })
+    return layer.forward(in_features)
 
 
 def run_multihead_self_attention_with_rope(
@@ -191,7 +198,14 @@ def run_multihead_self_attention_with_rope(
         Float[Tensor, " ... sequence_length d_model"]: Tensor with the output of running your optimized, batched multi-headed attention
         implementation with the given QKV projection weights and input features.
     """
-    raise NotImplementedError
+    layer = MultiHeadSelfAttention(d_model, num_heads, theta, max_seq_len)
+    layer.load_state_dict({
+                "w_q.weight": q_proj_weight,
+                "w_k.weight": k_proj_weight,
+                "w_v.weight": v_proj_weight,
+                "w_o.weight": o_proj_weight, 
+            })
+    return layer.forward(in_features, token_positions)
 
 
 def run_rope(
@@ -446,7 +460,7 @@ def run_softmax(in_features: Float[Tensor, " ..."], dim: int) -> Float[Tensor, "
         Float[Tensor, "..."]: Tensor of with the same shape as `in_features` with the output of
         softmax normalizing the specified `dim`.
     """
-    raise NotImplementedError
+    return softmax(in_features, dim)
 
 
 def run_cross_entropy(
