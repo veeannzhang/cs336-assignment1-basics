@@ -1,0 +1,53 @@
+import torch
+import torch.nn as nn
+from cs336_basics.attention import MultiHeadSelfAttention, softmax
+from cs336_basics.layers import SwiGLU, RMSNorm, Embedding, Linear
+
+class TransformerBlock(nn.Module):
+    def __init__(self, d_model, num_heads, d_ff, theta=None, max_seq_len=None):
+        super().__init__()
+        self.d_model = d_model
+        self.num_heads = num_heads
+        self.d_ff = d_ff
+        self.theta = theta
+        self.max_seq_len = max_seq_len
+        self.multihead = MultiHeadSelfAttention(self.d_model, self.num_heads, 
+                                                self.theta, self.max_seq_len)
+        self.rms_1 = RMSNorm(self.d_model)
+        self.rms_2 = RMSNorm(self.d_model)
+        self.swiglu = SwiGLU(self.d_model, self.d_ff)
+    
+    def forward(self, x, token_positions=None):
+        if self.theta is not None and self.max_seq_len is not None:
+            token_positions = torch.arange(x.shape[-2], device=x.device)
+        pre_norm_1 = self.rms_1(x)
+        multihead = self.multihead(pre_norm_1, token_positions)
+        multihead_with_residual = multihead + x
+        pre_norm_2 = self.rms_2(multihead_with_residual)
+        return multihead_with_residual + self.swiglu(pre_norm_2)
+        
+class TransformerLM(nn.Module):
+    def __init__(self, d_model, num_heads, d_ff, vocab_size, context_length, num_layers, 
+                 theta):
+        super().__init__()
+        self.d_model = d_model
+        self.num_heads = num_heads
+        self.d_ff = d_ff
+        self.theta = theta
+        self.max_seq_len = context_length
+        self.vocab_size = vocab_size
+        self.context_length = context_length
+        self.num_layers = num_layers
+        self.rms = RMSNorm(self.d_model)
+        self.tm_block = nn.ModuleList([
+            TransformerBlock(self.d_model, self.num_heads, self.d_ff, self.theta, self.context_length) for _ in range(num_layers)
+        ])
+        self.embedding = Embedding(self.vocab_size, self.d_model)
+        self.linear = Linear(self.d_model, self.vocab_size)
+        
+    def forward(self, x):
+        x = self.embedding(x)
+        for i in range(self.num_layers):
+            x = self.tm_block[i](x)
+        x = self.rms(x)
+        return self.linear(x)

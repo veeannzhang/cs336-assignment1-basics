@@ -14,6 +14,7 @@ from cs336_basics.bpe_tokenizer import Tokenizer
 from cs336_basics.layers import Linear, Embedding, RMSNorm, SwiGLU
 from cs336_basics.rope import RoPE
 from cs336_basics.attention import softmax, scaled_dot_product_attention, MultiHeadSelfAttention
+from cs336_basics.transformer import TransformerBlock, TransformerLM
 
 def run_linear(
     d_in: int,
@@ -301,8 +302,19 @@ def run_transformer_block(
         Float[Tensor, "batch sequence_length d_model"] Tensor with the output of
         running the Transformer block on the input features while using RoPE.
     """
-    raise NotImplementedError
-
+    layer = TransformerBlock(d_model, num_heads, d_ff, theta, max_seq_len)
+    layer.load_state_dict({
+        "multihead.w_q.weight": weights["attn.q_proj.weight"], 
+        "multihead.w_k.weight": weights["attn.k_proj.weight"],
+        "multihead.w_v.weight": weights["attn.v_proj.weight"],
+        "multihead.w_o.weight": weights["attn.output_proj.weight"],
+        "rms_1.weight": weights["ln1.weight"],
+        "swiglu.w1.weight": weights["ffn.w1.weight"],
+        "swiglu.w2.weight": weights["ffn.w2.weight"],
+        "swiglu.w3.weight": weights["ffn.w3.weight"],
+        "rms_2.weight": weights["ln2.weight"]
+    })
+    return layer(in_features)
 
 def run_transformer_lm(
     vocab_size: int,
@@ -383,8 +395,26 @@ def run_transformer_lm(
         Float[Tensor, "batch_size sequence_length vocab_size"]: Tensor with the predicted unnormalized
         next-word distribution for each token.
     """
-    raise NotImplementedError
-
+    layer = TransformerLM(d_model, num_heads, d_ff, vocab_size, context_length, num_layers, theta=rope_theta)
+    param_weights = {
+        "embedding.weight": weights["token_embeddings.weight"],
+        "rms.weight": weights["ln_final.weight"],
+        "linear.weight": weights["lm_head.weight"]
+    }
+    for i in range(num_layers):
+        param_weights.update({
+            f"tm_block.{i}.multihead.w_q.weight": weights[f"layers.{i}.attn.q_proj.weight"],
+            f"tm_block.{i}.multihead.w_k.weight": weights[f"layers.{i}.attn.k_proj.weight"],
+            f"tm_block.{i}.multihead.w_v.weight": weights[f"layers.{i}.attn.v_proj.weight"],
+            f"tm_block.{i}.multihead.w_o.weight": weights[f"layers.{i}.attn.output_proj.weight"],
+            f"tm_block.{i}.rms_1.weight": weights[f"layers.{i}.ln1.weight"],
+            f"tm_block.{i}.swiglu.w1.weight": weights[f"layers.{i}.ffn.w1.weight"],
+            f"tm_block.{i}.swiglu.w2.weight": weights[f"layers.{i}.ffn.w2.weight"],
+            f"tm_block.{i}.swiglu.w3.weight": weights[f"layers.{i}.ffn.w3.weight"],
+            f"tm_block.{i}.rms_2.weight": weights[f"layers.{i}.ln2.weight"],
+        })
+    layer.load_state_dict(param_weights)
+    return layer(in_indices)
 
 def run_rmsnorm(
     d_model: int,
