@@ -12,10 +12,10 @@ class TransformerBlock(nn.Module):
         self.theta = theta
         self.max_seq_len = max_seq_len
         self.multihead = MultiHeadSelfAttention(self.d_model, self.num_heads, 
-                                                self.theta, self.max_seq_len)
-        self.rms_1 = RMSNorm(self.d_model)
-        self.rms_2 = RMSNorm(self.d_model)
-        self.swiglu = SwiGLU(self.d_model, self.d_ff)
+                                                self.theta, self.max_seq_len) #4*d_model*d_model params
+        self.rms_1 = RMSNorm(self.d_model) # d_model params
+        self.rms_2 = RMSNorm(self.d_model) # d_model params
+        self.swiglu = SwiGLU(self.d_model, self.d_ff) # 3*d_model*d_ff params
     
     def forward(self, x, token_positions=None):
         if self.theta is not None and self.max_seq_len is not None:
@@ -38,12 +38,12 @@ class TransformerLM(nn.Module):
         self.vocab_size = vocab_size
         self.context_length = context_length
         self.num_layers = num_layers
-        self.rms = RMSNorm(self.d_model)
+        self.rms = RMSNorm(self.d_model) # d_model params
         self.tm_block = nn.ModuleList([
             TransformerBlock(self.d_model, self.num_heads, self.d_ff, self.theta, self.context_length) for _ in range(num_layers)
-        ])
-        self.embedding = Embedding(self.vocab_size, self.d_model)
-        self.linear = Linear(self.d_model, self.vocab_size)
+        ]) # num_layers * (4 * d_model * d_model + d_model + d_model + 3 * d_model * d_ff) 
+        self.embedding = Embedding(self.vocab_size, self.d_model) # vocab_size * d_model
+        self.linear = Linear(self.d_model, self.vocab_size) # d_model * vocab_size 
         
     def forward(self, x):
         x = self.embedding(x)

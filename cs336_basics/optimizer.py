@@ -57,3 +57,29 @@ class AdamW(torch.optim.Optimizer):
                 state["v"] = betas[1] * state["v"] + (1-betas[1]) * grad**2
                 p.data -= lr_t * state["m"]/(torch.sqrt(state["v"]) + eps)
         return loss
+    
+def lr_cosine_scheduler(t, alpha_max, alpha_min, T_w, T_c):
+    if t < T_w:
+        alpha_t = t/T_w*alpha_max
+    elif T_w <= t and t <= T_c: 
+        alpha_t = alpha_min + 1/2*(1 + math.cos((t-T_w)/(T_c - T_w)*math.pi))*(alpha_max - alpha_min)
+    elif t > T_c:
+        alpha_t = alpha_min
+    return alpha_t
+
+def gradient_clipping(params, M):
+    eps = 1e-6
+    g = 0
+    params = list(params)
+    for p in params:
+        if p.grad is None:
+            continue 
+        g += p.grad.detach().square().sum()
+    if g == 0:
+        return
+    norm = torch.sqrt(g) 
+    if norm >= M:
+        for p in params:
+            if p.grad is not None:
+                p.grad *= M/(norm + eps)
+        
