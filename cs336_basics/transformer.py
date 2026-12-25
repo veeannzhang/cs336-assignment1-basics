@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from cs336_basics.attention import MultiHeadSelfAttention, softmax
+from cs336_basics.attention import MultiHeadSelfAttention
 from cs336_basics.layers import SwiGLU, RMSNorm, Embedding, Linear
 
 class TransformerBlock(nn.Module):

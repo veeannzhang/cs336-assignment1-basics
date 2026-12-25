@@ -37,7 +37,7 @@ class MultiHeadSelfAttention(nn.Module):
         
     def forward(self, x, token_positions=None):
         seq_len = x.shape[-2]
-        causal_mask = torch.tril(torch.ones(seq_len, seq_len, dtype=torch.bool), diagonal=0, )
+        causal_mask = torch.tril(torch.ones(seq_len, seq_len, dtype=torch.bool, device=x.device), diagonal=0)
         
         x_q = self.w_q.forward(x)
         x_k = self.w_k.forward(x)

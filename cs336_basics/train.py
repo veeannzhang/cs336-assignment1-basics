@@ -102,7 +102,7 @@ def train(args):
             
         if (iteration +1) % args.eval_interval == 0:
             val_loss = evaluate(model, val_data, args)
-            wandb.log({"val_loss": val_loss.item(),
+            wandb.log({"val_loss": val_loss,
                        "gradient_step": iteration+1,
                        "elapsed_time": time.perf_counter() - start_time})
             print(f"Validation loss: {val_loss:.4f}")
