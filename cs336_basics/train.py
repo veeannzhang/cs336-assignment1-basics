@@ -2,6 +2,8 @@ import argparse
 import torch
 import numpy as np
 import os
+import wandb
+import time
 from pathlib import Path
 from cs336_basics.data import data_loading
 from cs336_basics.loss import cross_entropy
@@ -39,7 +41,7 @@ def parse_args():
     parser.add_argument("--log_interval", type=int, default=1, help="Logging interval")
     parser.add_argument("--eval_interval", type=int, default=20, help="Evaluation interval")
     parser.add_argument("--eval_iters", type=int, default=5, help="Evaluation iterations")
-    
+    parser.add_argument("--run_name", type=str, default=None, help="Wandb run name")
     return parser.parse_args()
 
 def evaluate(model, val_data, args):
@@ -57,8 +59,13 @@ def evaluate(model, val_data, args):
 
 def train(args):
     seed = args.seed
+    config_dict = vars(args)
+    wandb.init(project="cs336-assignment-1", 
+               config=config_dict,
+               name=args.run_name)
     torch.manual_seed(seed)
     np.random.seed(seed)
+    
     train_data = np.memmap(args.train_path, dtype=np.uint16, mode="r")
     val_data = np.memmap(args.val_path, dtype=np.uint16, mode="r")
     model = TransformerLM(args.d_model, args.num_heads, args.d_ff, args.vocab_size, args.context_length, args.num_layers, args.theta)
@@ -72,6 +79,7 @@ def train(args):
         
     Path(args.checkpoint_dir).mkdir(parents=True, exist_ok=True)
     
+    start_time = time.perf_counter()
     for iteration in range(start_iter, args.max_iters):
         first_tensor, second_tensor = data_loading(train_data, args.batch_size, args.context_length, args.device)
         lr_t = lr_cosine_scheduler(iteration, args.lr, args.min_lr, args.warmup_iters, args.cosine_cycle_iters)
@@ -84,19 +92,27 @@ def train(args):
         gradient_clipping(model.parameters(), args.max_grad_norm)
         optimizer.step()
         if (iteration + 1) % args.log_interval == 0:
+            wandb.log({"train_loss": loss.item(),
+                       "learning_rate": lr_t, 
+                       "gradient_step": iteration+1,
+                       "elapsed_time": time.perf_counter() - start_time})
             print(f"Training iteration: {iteration+1}")
             print(f"Training loss: {loss.item():.4f}")
             print(f"Learning rate: {lr_t:.6e}")
             
         if (iteration +1) % args.eval_interval == 0:
             val_loss = evaluate(model, val_data, args)
+            wandb.log({"val_loss": val_loss.item(),
+                       "gradient_step": iteration+1,
+                       "elapsed_time": time.perf_counter() - start_time})
             print(f"Validation loss: {val_loss:.4f}")
 
         if (iteration + 1) % args.save_interval == 0 or iteration + 1 == args.max_iters:
             filename = f"step_{iteration+1}.pt"
             checkpoint_path = os.path.join(args.checkpoint_dir, filename)
             save_checkpoint(model, optimizer, iteration+1, checkpoint_path)
-
+    wandb.finish()
+    
 if __name__ == "__main__":
     args = parse_args()
     train(args)
