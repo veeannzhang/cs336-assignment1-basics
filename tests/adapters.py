@@ -18,6 +18,7 @@ from cs336_basics.transformer import TransformerBlock, TransformerLM
 from cs336_basics.loss import cross_entropy
 from cs336_basics.optimizer import AdamW, lr_cosine_scheduler, gradient_clipping
 from cs336_basics.data import data_loading
+from cs336_basics.checkpoint import save_checkpoint, load_checkpoint
 
 def run_linear(
     d_in: int,
@@ -577,7 +578,7 @@ def run_save_checkpoint(
             we've completed.
         out (str | os.PathLike | BinaryIO | IO[bytes]): Path or file-like object to serialize the model, optimizer, and iteration to.
     """
-    raise NotImplementedError
+    save_checkpoint(model, optimizer, iteration, out)
 
 
 def run_load_checkpoint(
@@ -598,7 +599,7 @@ def run_load_checkpoint(
     Returns:
         int: the previously-serialized number of iterations.
     """
-    raise NotImplementedError
+    return load_checkpoint(src, model, optimizer)
 
 
 def get_tokenizer(
