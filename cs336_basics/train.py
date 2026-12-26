@@ -42,6 +42,10 @@ def parse_args():
     parser.add_argument("--eval_interval", type=int, default=20, help="Evaluation interval")
     parser.add_argument("--eval_iters", type=int, default=5, help="Evaluation iterations")
     parser.add_argument("--run_name", type=str, default=None, help="Wandb run name")
+    parser.add_argument("--norm_type", type=str, default="pre", choices=["pre", "post", "none"], help="Specify RMSNorm type")
+    parser.add_argument("--no_rope", action="store_true", help="Disable RoPE")
+    parser.add_argument("--ffn_type", type=str, help="FFN type")
+    
     return parser.parse_args()
 
 def evaluate(model, val_data, args):
@@ -68,7 +72,9 @@ def train(args):
     
     train_data = np.memmap(args.train_path, dtype=np.uint16, mode="r")
     val_data = np.memmap(args.val_path, dtype=np.uint16, mode="r")
-    model = TransformerLM(args.d_model, args.num_heads, args.d_ff, args.vocab_size, args.context_length, args.num_layers, args.theta)
+    
+    theta = None if args.no_rope else args.theta
+    model = TransformerLM(args.d_model, args.num_heads, args.d_ff, args.vocab_size, args.context_length, args.num_layers, theta, args.norm_type, args.ffn_type)
     model.to(args.device)
     optimizer = AdamW(model.parameters(), args.lr, (args.beta1, args.beta2), args.eps, args.weight_decay)
 
