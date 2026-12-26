@@ -67,7 +67,7 @@ if __name__ == "__main__":
     with open(args.merges_path, "rb") as file:
         merges = pickle.load(file)
     
-    tokenizer = Tokenizer(vocab, merges, "<|endoftext|>")
+    tokenizer = Tokenizer(vocab, merges, ["<|endoftext|>"])
     model = TransformerLM(512, 16, 1344, 10000, 256, 4, 10000)
     checkpoint = torch.load(args.checkpoint_path, map_location="cpu")
     model.load_state_dict(checkpoint["model"])
