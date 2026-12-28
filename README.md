@@ -53,6 +53,7 @@ RoPR vs. NoPE: While with-RoPE and without-RoPE Transformers have stability in v
 SwiGLU vs. SiLU: With approximately matched parameter counts, SwiGLU and SiLU networks show no significant differences – both have smooth and converged validation losses. While SwiGLU has slight advantage at the beginning, SiLU later catches up and the results are about the same. This suggests that with approximately the same parameter counts, the effect of gating is diminished as we increase our iterations. 
 
 ### TinyStories vs. OpenWebText
+
 | Configuration | TinyStories | OpenWebText | 
 |---|---:|---|
 | Vocabulary size | 10,000 | 32,000 | 
