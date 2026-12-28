@@ -65,7 +65,8 @@ SwiGLU vs. SiLU: With approximately matched parameter counts, SwiGLU and SiLU ne
 
 The OpenWebText has a high validation loss, primarily because it contains more diverse vocabulary, topics, and linguistic structures.  With the same training budget, it is less effective to model this more complex distributions. To improve the OpenWebText validation loss, we will need additional training resources and bigger model capacity. 
 
-![alt text](image.png)
+<img width="1021" height="300" alt="image" src="https://github.com/user-attachments/assets/28f33048-4859-48eb-b62a-431dfd5ba85d" />
+
 
 ## Compute-Constrained Training
 The goal of the leaderboard is to minimize OpenWebText validation loss within a 45-minute training budget on a single NVIDIA B200 GPU. 
