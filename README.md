@@ -76,7 +76,7 @@ The goal of the leaderboard is to minimize OpenWebText validation loss within a 
 The overall goal was to increase model capacity while improving training throughput, enabling a larger model to complete more training iterations within the fixed 45-minute compute budget and ultimately achieve a lower validation loss.
 
 | Optimization | Motivation |
-|---|---|---|
+|---|---|
 | Increased model depth and width | Increase mode capacity |
 | Weight tying | Reduce parameter count by sharing embedding and output weights |
 | BF16 mixed precision | Improve computational throughput and reduce activation memory |
