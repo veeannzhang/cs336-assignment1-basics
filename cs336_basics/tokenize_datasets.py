@@ -1,9 +1,6 @@
 from cs336_basics.bpe_tokenizer import Tokenizer
 import random
-import time
 import numpy as np
-import cProfile
-import pstats
 
 def serialize_token_ids(data_path, output_path, tokenizer):
     token_ids = []
@@ -89,12 +86,12 @@ if __name__=="__main__":
     time_pile = 825000000000/throughput
     print("Estimated time to tokenize the Pile dataset is: " + str(time_pile))
     '''
-    '''
+    
     serialize_token_ids("data/TinyStoriesV2-GPT4-train.txt", 
                         "data/tiny_train_uint16.npy", 
                         tiny_bpe_tokenizer
                         )
-    '''
+    
     serialize_token_ids("data/owt_train.txt", 
                         "data/owt_train_uint16.npy", 
                         owt_bpe_tokenizer

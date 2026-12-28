@@ -1,13 +1,20 @@
 import time
 import resource
 import pickle
-import psutil
-
+import argparse
+from pathlib import Path
 from cs336_basics.train_BPE import bpe_tokenizer_trainer
 
-def main():
+def parse_args():
+    parser = argparse.ArgumentParser(description="Train a tokenizer")
+    parser.add_argument("--input_path", type=str, help="Input text file path")
+    parser.add_argument("--vocab_size", type=int, help="Vocabulary size")
+    parser.add_argument("output_prefix", type=str, help="Output path prefix")
+    return parser.parse_args()
+
+def main(args):
     # Benchmark configuration
-    input_path = "data/owt_train.txt"
+    input_path = args.input_path
     vocab_size = 32000
     special_tokens = ["<|endoftext|>"]
 
@@ -25,10 +32,13 @@ def main():
     peak_memory = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_memory_gib = peak_memory / (1024 ** 3)
     
-    with open("artifacts/owt_vocab.pkl", "wb") as vocab_file:
+    artifacts_dir = Path("artifacts")
+    artifacts_dir.mkdir(parents=True, exist_ok=True)
+
+    with open(f"{args.output_prefix}_vocab.pkl", "wb") as vocab_file:
         pickle.dump(vocab, vocab_file)
-    
-    with open("artifacts/owt_merges.pkl", "wb") as merges_file:
+
+    with open(f"{args.output_prefix}_merges.pkl", "wb") as merges_file:
         pickle.dump(merges, merges_file)
 
     print(f"Vocabulary size: {len(vocab)}")
@@ -37,4 +47,5 @@ def main():
     print(f"Peak memory usage in GiB on macOS: {peak_memory_gib:.2f} GiB")
 
 if __name__ == "__main__":
-    main()
+    args = parse_args()
+    main(args)
