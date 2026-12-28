@@ -45,7 +45,10 @@ def parse_args():
     parser.add_argument("--norm_type", type=str, default="pre", choices=["pre", "post", "none"], help="Specify RMSNorm type")
     parser.add_argument("--no_rope", action="store_true", help="Disable RoPE")
     parser.add_argument("--ffn_type", type=str, help="FFN type")
-    
+    parser.add_argument("--weight_tying", action="store_true", help="Weight tying boolean flag")
+    parser.add_argument("--compile", action="store_true", help="Use torch.compile")
+    parser.add_argument("--bf16", action="store_true", help="Use BF16 mixed precision")
+    parser.add_argument("--max_time", type=int, help="Maximum number of minutes for training")
     return parser.parse_args()
 
 def evaluate(model, val_data, args):
@@ -74,8 +77,10 @@ def train(args):
     val_data = np.memmap(args.val_path, dtype=np.uint16, mode="r")
     
     theta = None if args.no_rope else args.theta
-    model = TransformerLM(args.d_model, args.num_heads, args.d_ff, args.vocab_size, args.context_length, args.num_layers, theta, args.norm_type, args.ffn_type)
+    model = TransformerLM(args.d_model, args.num_heads, args.d_ff, args.vocab_size, args.context_length, args.num_layers, theta, args.norm_type, args.ffn_type, args.weight_tying)
     model.to(args.device)
+    if args.compile:
+        model.compile()
     optimizer = AdamW(model.parameters(), args.lr, (args.beta1, args.beta2), args.eps, args.weight_decay)
 
     if args.resume_from is not None:
@@ -92,11 +97,22 @@ def train(args):
         for group in optimizer.param_groups:
             group["lr"] = lr_t
         optimizer.zero_grad()
-        predictions = model(first_tensor)
-        loss = cross_entropy(predictions, second_tensor)
+        
+        if args.bf16:
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16):
+                predictions = model(first_tensor)
+                loss = cross_entropy(predictions, second_tensor)
+        else:
+            predictions = model(first_tensor)
+            loss = cross_entropy(predictions, second_tensor)
+            
         loss.backward()
         gradient_clipping(model.parameters(), args.max_grad_norm)
         optimizer.step()
+        
+        if args.max_time and time.perf_counter() - start_time >= args.max_time*60:
+            break
+        
         if (iteration + 1) % args.log_interval == 0:
             wandb.log({"train_loss": loss.item(),
                        "learning_rate": lr_t, 

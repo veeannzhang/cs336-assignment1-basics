@@ -1,0 +1,29 @@
+python -m cs336_basics.train \
+        --vocab_size 32000 \
+        --context_length 512 \
+        --d_model 768 \
+        --d_ff 2048 \
+        --num_heads 12 \
+        --num_layers 8 \
+        --batch_size 32 \
+        --max_iters 1000000 \
+        --device cuda \
+        --train_path /workspace/data/owt_train_uint16.npy \
+        --val_path /workspace/data/owt_valid_uint16.npy \
+        --warmup_iters 1000 \
+        --cosine_cycle_iters 75000 \
+        --min_lr 3e-4\
+        --log_interval 50 \
+        --eval_interval 500 \
+        --eval_iters 20 \
+        --save_interval 5000 \
+        --run_name  "leaderboard"\
+        --lr 3e-3\
+        --checkpoint_dir "checkpoints/leaderboard" \
+        --weight_tying \
+        --bf16 \
+        --compile \
+        --norm_type pre \
+        --ffn_type swiglu \
+        --max_time 45 \
+        --seed 42

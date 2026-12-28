@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import math
 from cs336_basics.attention import MultiHeadSelfAttention
 from cs336_basics.layers import SwiGLU, SiLU, RMSNorm, Embedding, Linear
 
@@ -44,7 +45,7 @@ class TransformerBlock(nn.Module):
         
 class TransformerLM(nn.Module):
     def __init__(self, d_model, num_heads, d_ff, vocab_size, context_length, num_layers, 
-                 theta, norm_type="pre", ffn_type="swiglu"):
+                 theta, norm_type="pre", ffn_type="swiglu", weight_tying=False, std=1):
         super().__init__()
         self.d_model = d_model
         self.num_heads = num_heads
@@ -56,14 +57,18 @@ class TransformerLM(nn.Module):
         self.num_layers = num_layers
         self.norm_type = norm_type
         self.ffn_type = ffn_type
+        self.weight_tying = weight_tying
+        self.std = 1/math.sqrt(self.d_model) if self.weight_tying else std
         if self.norm_type == "pre":
             self.rms = RMSNorm(self.d_model) # d_model params
         self.tm_block = nn.ModuleList([
             TransformerBlock(self.d_model, self.num_heads, self.d_ff, self.theta, self.context_length, self.norm_type, self.ffn_type) for _ in range(num_layers)
         ]) # num_layers * (4 * d_model * d_model + d_model + d_model + 3 * d_model * d_ff) 
-        self.embedding = Embedding(self.vocab_size, self.d_model) # vocab_size * d_model
+        self.embedding = Embedding(self.vocab_size, self.d_model, self.std) # vocab_size * d_model
         self.linear = Linear(self.d_model, self.vocab_size) # d_model * vocab_size 
-        
+        if self.weight_tying:
+            self.linear.weight = self.embedding.weight
+            
     def forward(self, x):
         x = self.embedding(x)
         for i in range(self.num_layers):

@@ -29,10 +29,11 @@ class Linear(nn.Module):
     
 
 class Embedding(nn.Module):
-    def __init__(self, num_embedding, embedding_dim, device=None, dtype=None):
+    def __init__(self, num_embedding, embedding_dim, std=1.0, device=None, dtype=None):
         super().__init__()
         self.num_embedding = num_embedding
         self.embedding_dim = embedding_dim
+        self.std = std
         self.weight = nn.Parameter(
             torch.empty(self.num_embedding, self.embedding_dim, device=device, dtype=dtype)
         )
@@ -42,9 +43,9 @@ class Embedding(nn.Module):
         nn.init.trunc_normal_(
             self.weight,
             mean=0,
-            std=1,
-            a=-3,
-            b=3
+            std=self.std,
+            a=-3*self.std,
+            b=3*self.std
         )
         
     def forward(self, token_ids):
