@@ -54,7 +54,7 @@ SwiGLU vs. SiLU: With approximately matched parameter counts, SwiGLU and SiLU ne
 
 ### TinyStories vs. OpenWebText
 | Configuration | TinyStories | OpenWebText | 
-|---|---|---|
+|---|---:|---|
 | Vocabulary size | 10,000 | 32,000 | 
 | Context length | 256 | 256 | 
 | Transformer layers | 4 | 4 | 
